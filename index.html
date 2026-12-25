@@ -31,6 +31,7 @@ button:disabled{opacity:.45;cursor:default}
 <body>
 <style>
 .top{background:var(--y);color:var(--k);padding-block:14px 20px;text-align:center}
+.barra{display:flex;align-items:center;gap:8px;margin-top:-4px}.barra h1{flex:1}.barra button{flex:none;background:#fff;color:var(--k);padding:4px 14px}
 .top h1{font-size:17px;font-weight:700}
 #rumbo{font-size:40px;line-height:1.1;font-weight:800;margin-top:4px;font-variant-numeric:tabular-nums}
 #guia{min-height:24px}
@@ -43,7 +44,7 @@ button:disabled{opacity:.45;cursor:default}
 #aviso{margin-top:10px;font-size:15px}
 </style>
 <header class="top"><div class="in">
-  <h1>Brújula de cuatro medidas</h1>
+  <div class="barra"><button id="verGuia" aria-haspopup="dialog">Guía</button><h1>Brújula de cuatro medidas</h1></div>
   <p id="rumbo">Sin activar</p>
   <p id="guia">Activa la brújula para orientarte</p>
   <svg id="dial" viewBox="-160 -168 320 328" role="img" aria-label="Esfera de la brújula">
@@ -97,6 +98,12 @@ dialog label{display:block;margin-top:10px}
 .campo{display:flex;align-items:center;gap:10px;margin:6px 0 4px;font-size:24px;font-weight:700}
 .campo input{flex:1;width:100%;height:64px;padding:4px 14px;border:2px solid var(--ink);border-radius:12px;background:var(--bg);font-size:34px;font-weight:800}
 #error{min-height:24px;color:light-dark(#b3170e,#ff9d94);font-size:15px}
+#ayuda{max-height:calc(100dvh - 24px);overflow-y:auto;padding-bottom:0}
+#ayuda h3{font-size:19px;line-height:1.2;margin:20px 0 6px}
+#ayudaT{outline:0}#ayuda p+p{margin-top:8px}
+#ayuda ol,#ayuda ul{margin:6px 0 0;padding-left:22px}#ayuda li{margin-bottom:6px}
+#ayuda .pie{position:sticky;bottom:0;background:var(--bg);padding-block:12px 16px}
+#ayuda .pie button{width:100%;background:var(--y);color:#15181a}
 #ok{background:var(--y);color:var(--k)}
 </style>
 <main class="in">
@@ -129,6 +136,37 @@ dialog label{display:block;margin-top:10px}
   </div></fieldset>
   <p class="nota">Si la aguja no acierta, aléjate de metales e imanes y mueve el móvil dibujando un ocho. También puedes tocar cualquier casilla para escribir su medida sin apuntar.</p>
 </main>
+<dialog id="ayuda" aria-labelledby="ayudaT">
+  <h2 id="ayudaT" tabindex="-1">Guía de uso</h2>
+  <p style="margin-top:10px">Herramienta para guardar las distancias y coordenadas del replanteo de electrodos en mediciones magnetotelúricas (MT).</p>
+  <h3>Para qué sirve</h3>
+  <p>En cada sitio se colocan electrodos al norte, sur, este y oeste de un punto central. La app te orienta y guarda el código del sitio, las coordenadas del centro y la distancia a cada electrodo.</p>
+  <p>También suma las distancias norte-sur y este-oeste. Si los electrodos están alineados con el centro, esas sumas son las longitudes de los dos dipolos.</p>
+  <p>Las distancias se miden con cinta o distanciómetro y se escriben a mano: la app no las mide.</p>
+  <h3>Registrar un sitio</h3>
+  <ol>
+    <li>Colócate en el punto central y pulsa <b>Activar brújula</b>.</li>
+    <li>Escribe el nombre o código, de 10 caracteres como máximo. No se puede repetir.</li>
+    <li>Pulsa <b>Tomar coordenadas con el GPS</b> a cielo abierto. Sin cobertura puede tardar un par de minutos. También puedes escribirlas en grados decimales.</li>
+    <li>Gira hacia un electrodo hasta que se ilumine su zona. Basta con apuntar más o menos.</li>
+    <li>Pulsa <b>Anotar distancia</b> y escribe los metros. La dirección queda fijada aunque muevas el móvil.</li>
+    <li>Repite con los otros tres electrodos y pulsa <b>Guardar sitio</b>. Te avisa si falta algo.</li>
+  </ol>
+  <h3>Corregir y exportar</h3>
+  <ul>
+    <li>Toca un sitio guardado para corregirlo. <b>Quitar</b> lo borra y se puede deshacer.</li>
+    <li><b>Exportar CSV para Excel</b> guarda en el móvil un archivo con todos los sitios. Exporta al acabar cada jornada.</li>
+  </ul>
+  <h3>Ten en cuenta</h3>
+  <ul>
+    <li><b>La brújula del móvil es orientativa.</b> Sirve para saber a qué electrodo miras, no para alinear los dipolos. Para eso usa una brújula de precisión o un GNSS.</li>
+    <li><b>Marca el norte magnético,</b> que no coincide con el geográfico. Si trabajas con el geográfico, aplica la declinación de la zona.</li>
+    <li><b>Aléjala de imanes y metales,</b> como vehículos, bobinas y equipos. Si se desvía, mueve el móvil dibujando un ocho.</li>
+    <li><b>El GPS del móvil suele tener varios metros de error.</b> La app muestra la precisión de cada lectura y la incluye en el CSV.</li>
+    <li><b>Los datos están solo en este móvil.</b> Se pierden si borras los datos del navegador.</li>
+  </ul>
+  <div class="pie"><button id="cerrarGuia">Cerrar</button></div>
+</dialog>
 <dialog id="caja" aria-labelledby="cajaT"><form id="forma" novalidate>
   <h2 id="cajaT"></h2>
   <label for="dist">Distancia en metros</label>
@@ -290,6 +328,8 @@ function abre(k,v){
 }
 $('anotar').onclick=()=>act&&abre(act);
 $('lista').onclick=e=>{const b=e.target.closest('[data-k]');if(b)abre(b.dataset.k)};
+$('verGuia').onclick=()=>{$('ayuda').showModal();$('ayudaT').focus();$('ayuda').scrollTop=0};
+$('cerrarGuia').onclick=()=>$('ayuda').close();
 $('cancelar').onclick=()=>$('caja').close();
 $('caja').addEventListener('close',()=>{abierta=null});
 $('forma').onsubmit=e=>{
