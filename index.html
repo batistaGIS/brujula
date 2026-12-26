@@ -98,6 +98,18 @@ dialog label{display:block;margin-top:10px}
 .campo{display:flex;align-items:center;gap:10px;margin:6px 0 4px;font-size:24px;font-weight:700}
 .campo input{flex:1;width:100%;height:64px;padding:4px 14px;border:2px solid var(--ink);border-radius:12px;background:var(--bg);font-size:34px;font-weight:800}
 #error{min-height:24px;color:light-dark(#b3170e,#ff9d94);font-size:15px}
+#lista small{font-size:14px;font-weight:500;color:var(--mute)}
+#pen{margin:0 0 14px;padding:12px;border-radius:12px;background:var(--soft)}
+#pen p{font-size:15px}#penR:not(:empty){margin-bottom:10px}
+#pen button{background:var(--bg);border:2px solid var(--mute)}
+#mira{width:100%;max-width:none;height:100dvh;max-height:none;margin:0;padding:0;border-radius:0;background:#15181a;color:#fff;overflow:hidden}
+#mira video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+#mira svg{position:absolute;left:50%;top:50%;width:200px;height:200px;margin:-100px}
+#mira .sup,#mira .inf{position:absolute;inset-inline:0;padding:14px 16px;background:#15181ad9;text-align:center}
+#mira .sup{top:0}#mira .inf{bottom:0;padding-bottom:20px}
+#mira h2{font-size:20px}#mira p{font-size:15px}
+#ang{font-size:40px!important;line-height:1.15;font-weight:800;font-variant-numeric:tabular-nums;margin-bottom:10px}
+#mira .fila button{min-height:58px;background:#3a4145;color:#fff}#mira .fila #fijaP{flex:2;background:var(--y);color:#15181a;font-size:19px}
 #ayuda{max-height:calc(100dvh - 24px);overflow-y:auto;padding-bottom:0}
 #ayuda h3{font-size:19px;line-height:1.2;margin:20px 0 6px}
 #ayudaT{outline:0}#ayuda p+p{margin-top:8px}
@@ -136,6 +148,12 @@ dialog label{display:block;margin-top:10px}
   </div></fieldset>
   <p class="nota">Si la aguja no acierta, aléjate de metales e imanes y mueve el móvil dibujando un ocho. También puedes tocar cualquier casilla para escribir su medida sin apuntar.</p>
 </main>
+<dialog id="mira" aria-labelledby="miraT">
+  <video id="cam" playsinline muted autoplay></video>
+  <svg viewBox="-100 -100 200 200" aria-hidden="true"><g fill="none" stroke="#15181a" stroke-width="7"><path d="M-90 0H-14M14 0H90M0-90V-14M0 14V90"/><circle r="30"/></g><g fill="none" stroke="#ffd21f" stroke-width="3"><path d="M-90 0H-14M14 0H90M0-90V-14M0 14V90"/><circle r="30"/></g><circle r="3" fill="#ffd21f"/></svg>
+  <div class="sup"><h2 id="miraT"></h2><p id="miraN"></p></div>
+  <div class="inf"><p id="ang">–</p><div class="fila"><button id="cierraP">Cancelar</button><button id="fijaP" disabled>Fijar pendiente</button></div></div>
+</dialog>
 <dialog id="ayuda" aria-labelledby="ayudaT">
   <h2 id="ayudaT" tabindex="-1">Guía de uso</h2>
   <p style="margin-top:10px">Herramienta para guardar las distancias y coordenadas del replanteo de electrodos en mediciones magnetotelúricas (MT).</p>
@@ -152,6 +170,13 @@ dialog label{display:block;margin-top:10px}
     <li>Pulsa <b>Anotar distancia</b> y escribe los metros. La dirección queda fijada aunque muevas el móvil.</li>
     <li>Repite con los otros tres electrodos y pulsa <b>Guardar sitio</b>. Te avisa si falta algo.</li>
   </ol>
+  <h3>Medir la pendiente (opcional)</h3>
+  <ol>
+    <li>Al anotar una distancia, pulsa <b>Medir pendiente</b>.</li>
+    <li>Pon la cruz sobre la persona que sujeta la cinta, en un punto a la misma altura del suelo que tu móvil. Si sois de estatura parecida y lo llevas a la altura de los ojos, apunta a sus ojos.</li>
+    <li>Mantén el pulso un segundo y pulsa <b>Fijar pendiente</b>.</li>
+  </ol>
+  <p>La app calcula la distancia horizontal y el desnivel, suponiendo que la cinta va tensa y siguiendo la pendiente. Si ya mides en horizontal, no la uses. El error habitual es de 1° o 2°.</p>
   <h3>Corregir y exportar</h3>
   <ul>
     <li>Toca un sitio guardado para corregirlo. <b>Quitar</b> lo borra y se puede deshacer.</li>
@@ -172,6 +197,7 @@ dialog label{display:block;margin-top:10px}
   <label for="dist">Distancia en metros</label>
   <div class="campo"><input id="dist" inputmode="decimal" autocomplete="off" enterkeyhint="done"><span>m</span></div>
   <p id="error" role="alert"></p>
+  <div id="pen"><p id="penR"></p><div class="fila"><button type="button" id="medirP">Medir pendiente (opcional)</button><button type="button" id="quitaP" hidden>Quitar</button></div></div>
   <div class="fila"><button type="button" id="cancelar">Cancelar</button><button id="ok">Guardar</button></div>
 </form></dialog>
 
@@ -182,9 +208,13 @@ const P=[['N','norte',0],['E','este',90],['S','sur',180],['O','oeste',270]];
 const NOM=['norte','noreste','este','sureste','sur','suroeste','oeste','noroeste'];
 const mod=a=>((a%360)+360)%360, dif=(a,b)=>mod(a-b+180)-180;
 const num=v=>v.toLocaleString('es-ES',{maximumFractionDigits:2});
-let med={}, margen=35, previo=null, nombre='', coord='', prec=null, sitios=[], editando=null, quitado=null;
-try{const s=JSON.parse(localStorage.getItem(KEY));if(s){med=s.med||{};margen=s.margen||35;nombre=s.nombre||'';coord=s.coord||'';prec=s.prec??null;sitios=s.sitios||[];editando=s.editando??null}}catch{}
-const guardar=()=>{try{localStorage.setItem(KEY,JSON.stringify({med,margen,nombre,coord,prec,sitios,editando}));return true}catch{return false}};
+// la distancia anotada es la de la cinta, a lo largo de la pendiente
+const horiz=(d,p)=>+(d*Math.cos(p*RAD)).toFixed(2),desn=(d,p)=>+(d*Math.sin(p*RAD)).toFixed(2);
+const signo=(v,n)=>(v>0?'+':v<0?'−':'')+Math.abs(v).toLocaleString('es-ES',{minimumFractionDigits:n,maximumFractionDigits:n});
+const grados=p=>signo(p,1)+'°';
+let med={}, pen={}, margen=35, previo=null, nombre='', coord='', prec=null, sitios=[], editando=null, quitado=null;
+try{const s=JSON.parse(localStorage.getItem(KEY));if(s){med=s.med||{};pen=s.pen||{};margen=s.margen||35;nombre=s.nombre||'';coord=s.coord||'';prec=s.prec??null;sitios=s.sitios||[];editando=s.editando??null}}catch{}
+const guardar=()=>{try{localStorage.setItem(KEY,JSON.stringify({med,pen,margen,nombre,coord,prec,sitios,editando}));return true}catch{return false}};
 
 let vx=0,vy=0,crudo=null,ajuste=0,rumbo=0,modo='no',act=null,abierta=null,absoluto=false,pend=false,giroVisto=0;
 // modo: no | sensor | relativo | mano
@@ -218,10 +248,10 @@ function sitio(){
 }
 function campos(){$('nombre').value=nombre;$('coord').value=coord;sitio()}
 function lista(){
-  $('lista').innerHTML=P.map(([k,n])=>`<button data-k="${k}" class="${med[k]==null?'no':''}"><span>${n[0].toUpperCase()+n.slice(1)}</span><b>${med[k]==null?'Sin medir':num(med[k])+' m'}</b></button>`).join('');
+  $('lista').innerHTML=P.map(([k,n])=>`<button data-k="${k}" class="${med[k]==null?'no':''}"><span>${n[0].toUpperCase()+n.slice(1)}</span><b>${med[k]==null?'Sin medir':num(med[k])+' m'}</b>${med[k]!=null&&pen[k]!=null?`<small>${grados(pen[k])}, horizontal ${num(horiz(med[k],pen[k]))} m</small>`:''}</button>`).join('');
   const t=[];
-  if(med.N!=null&&med.S!=null)t.push(`De norte a sur: ${num(med.N+med.S)} m`);
-  if(med.E!=null&&med.O!=null)t.push(`De este a oeste: ${num(med.E+med.O)} m`);
+  for(const [a,b,n] of [['N','S','De norte a sur'],['E','O','De este a oeste']])if(med[a]!=null&&med[b]!=null)
+    t.push(`${n}: ${num(med[a]+med[b])} m`+(pen[a]!=null&&pen[b]!=null?` (${num(horiz(med[a],pen[a])+horiz(med[b],pen[b]))} m en horizontal)`:''));
   $('totales').textContent=t.join('. ');
   const hay=hayDatos();
   $('copiar').disabled=!hay;
@@ -284,8 +314,14 @@ function dato(h,abs){
   if(abs)ponModo('sensor');else if(Date.now()-inicio>1200)ponModo('relativo');
   pide();
 }
+const incl=[];
 let inicio=Date.now(),oyendo=false;
 function lee(e){
+  if(e.beta!=null&&e.gamma!=null){ // inclinación del eje de la cámara trasera
+    const t=performance.now();incl.push([t,Math.asin(-Math.cos(e.beta*RAD)*Math.cos(e.gamma*RAD))/RAD]);
+    while(incl[0][0]<t-1500)incl.shift();
+    if($('mira').open)verAng();
+  }
   if(typeof e.webkitCompassHeading=='number'&&e.webkitCompassHeading>=0)
     return dato(mod(e.webkitCompassHeading+(screen.orientation?.angle??window.orientation??0)),true);
   if(e.alpha==null||e.beta==null)return;
@@ -319,12 +355,51 @@ $('dial').onpointerdown=e=>{if(modo=='mano'){ult=ang(e);$('dial').setPointerCapt
 $('dial').onpointermove=e=>{if(ult!=null){const a=ang(e);rumbo=mod(rumbo-dif(a,ult));ult=a;pide()}};
 $('dial').onpointerup=$('dial').onpointercancel=()=>{ult=null};
 
+// pendiente opcional, apuntando con la cámara
+let penD=null,flujo=null;
+const media=(a,b)=>{const t=performance.now(),v=incl.filter(x=>x[0]>=t-a&&x[0]<=t-b);return v.length?v.reduce((s,x)=>s+x[1],0)/v.length:null};
+function verPen(){
+  const t=$('dist').value.trim().replace(',','.'),d=/^(\d+\.?\d*|\.\d+)$/.test(t)?+t:null;
+  $('penR').textContent=penD==null?'':`Pendiente: ${grados(penD)} (${signo(Math.tan(penD*RAD)*100,0)} %)`+(d==null?'':`. Horizontal: ${num(horiz(d,penD))} m. Desnivel: ${signo(desn(d,penD),2)} m`);
+  $('medirP').textContent=penD==null?'Medir pendiente (opcional)':'Repetir';$('quitaP').hidden=penD==null;
+}
+$('dist').addEventListener('input',verPen);
+$('quitaP').onclick=()=>{penD=null;verPen()};
+function verAng(){
+  const p=media(300,0),mal=p==null||Math.abs(p)>60;
+  $('ang').textContent=p==null?'–':mal?'Levanta el móvil':`${grados(p)}  (${signo(Math.tan(p*RAD)*100,0)} %)`;
+  $('fijaP').disabled=mal;
+}
+$('medirP').onclick=async()=>{
+  $('dist').blur();
+  $('miraT').textContent='Pendiente hacia el '+P.find(p=>p[0]==abierta)[1];
+  const ayuda='Apunta a la persona, a la misma altura del suelo que tu móvil';
+  $('miraN').textContent=ayuda;$('mira').showModal();verAng();
+  if(window.DeviceOrientationEvent?.requestPermission)try{await DeviceOrientationEvent.requestPermission()}catch{}
+  const sinSensor=setTimeout(()=>{if($('mira').open&&!incl.length)$('miraN').textContent='Este móvil no da la inclinación. Aquí no se puede medir la pendiente.'},2000);
+  $('mira').addEventListener('close',()=>clearTimeout(sinSensor),{once:true});
+  try{
+    const f=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'},audio:false});
+    if(!$('mira').open)return f.getTracks().forEach(t=>t.stop());
+    flujo=f;$('cam').srcObject=f;$('cam').play().catch(()=>{});
+  }catch{if($('mira').open)$('miraN').textContent='Sin acceso a la cámara. Actívala en los permisos, o apunta con la parte trasera del móvil sin verla.'}
+};
+$('fijaP').onclick=()=>{
+  // media del último segundo, sin el temblor de la pulsación
+  const p=media(1200,150)??media(1500,0);
+  if(p==null)return;
+  penD=+p.toFixed(1)||0;$('mira').close();verPen();
+};
+$('cierraP').onclick=()=>$('mira').close();
+$('mira').addEventListener('close',()=>{flujo?.getTracks().forEach(t=>t.stop());flujo=null;$('cam').srcObject=null});
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&$('mira').open)$('mira').close()});
+
 // anotar: la dirección queda fija al abrir, aunque se mueva el móvil
 function abre(k,v){
   abierta=k;const p=P.find(p=>p[0]==k);
   $('cajaT').textContent='Distancia al '+p[1];
   $('dist').value=v??(med[k]==null?'':String(med[k]).replace('.',','));$('error').textContent='';
-  $('caja').showModal();$('dist').focus();$('dist').select();
+  penD=pen[k]??null;verPen();$('caja').showModal();$('dist').focus();$('dist').select();
 }
 $('anotar').onclick=()=>act&&abre(act);
 $('lista').onclick=e=>{const b=e.target.closest('[data-k]');if(b)abre(b.dataset.k)};
@@ -335,17 +410,17 @@ $('caja').addEventListener('close',()=>{abierta=null});
 $('forma').onsubmit=e=>{
   e.preventDefault();
   const t=$('dist').value.trim().replace(',','.');
-  if(t===''&&med[abierta]!=null)delete med[abierta];
+  if(t===''&&med[abierta]!=null){delete med[abierta];delete pen[abierta]}
   else if(!/^(\d+\.?\d*|\.\d+)$/.test(t)){$('error').textContent='Escribe un número, por ejemplo 12,5';return}
-  else med[abierta]=+t;
+  else{med[abierta]=+t;if(penD==null)delete pen[abierta];else pen[abierta]=penD}
   previo=null;guardar();$('caja').close();todo();
 };
 $('borrar').onclick=()=>{
   if(gpsId!=null)finGps();
   dice('msg','');
   if(editando!=null){limpia();previo=null}
-  else if(hayDatos()){previo={med,nombre,coord,prec};med={};nombre=coord='';prec=null}
-  else if(previo){({med,nombre,coord,prec}=previo);previo=null}
+  else if(hayDatos()){previo={med,pen,nombre,coord,prec};med={};pen={};nombre=coord='';prec=null}
+  else if(previo){({med,pen,nombre,coord,prec}=previo);previo=null}
   guardar();campos();todo();
 };
 $('nombre').oninput=e=>{nombre=e.target.value;previo=null;guardar();lista();pide()};
@@ -383,7 +458,7 @@ $('gps').onclick=()=>{
 const permitido=(document.permissionsPolicy||document.featurePolicy)?.allowsFeature?.('geolocation')??self===top;
 if(!permitido){$('gps').hidden=true;$('sinGps').hidden=false;$('coord').placeholder='Pega aquí: 28.123456, -15.123456'}
 
-function limpia(){med={};nombre=coord='';prec=null;editando=null}
+function limpia(){med={};pen={};nombre=coord='';prec=null;editando=null}
 function dice(id,t,mal){$(id).textContent=t;$(id).classList.toggle('mal',!!mal)}
 const ahora=()=>{const d=new Date(),z=n=>String(n).padStart(2,'0');return `${d.getFullYear()}-${z(d.getMonth()+1)}-${z(d.getDate())} ${z(d.getHours())}:${z(d.getMinutes())}`};
 const igual=n=>n.trim().replace(/\s+/g,' ').toLocaleUpperCase('es');
@@ -392,7 +467,7 @@ function ficha(){
   let n=nombre.trim();
   if(!n){let i=1;do n='SITIO-'+String(i++).padStart(2,'0');while(usado(n))}
   const viejo=sitios.find(x=>x.id===editando);
-  return {id:viejo?viejo.id:Date.now(),nombre:n,coord:lee2(coord),prec,med:{...med},fecha:viejo?viejo.fecha:ahora()};
+  return {id:viejo?viejo.id:Date.now(),nombre:n,coord:lee2(coord),prec,med:{...med},pen:{...pen},fecha:viejo?viejo.fecha:ahora()};
 }
 $('guardar').onclick=()=>{
   if(gpsId!=null)finGps();
@@ -411,7 +486,7 @@ function guardados(){
   $('ls').replaceChildren(...sitios.map(x=>{
     const li=document.createElement('li'),e=document.createElement('button'),b=document.createElement('b'),q=document.createElement('button');
     b.textContent=x.nombre;e.append(b);
-    for(const t of [P.map(([k])=>`${k} ${x.med[k]==null?'–':num(x.med[k])}`).join(' · ')+' (m)',x.coord?x.coord.join(', '):'Sin coordenadas']){const l=document.createElement('span');l.textContent=t;e.append(l)}
+    for(const t of [P.map(([k])=>`${k} ${x.med[k]==null?'–':num(x.med[k])}`).join(' · ')+' (m)',...(P.some(([k])=>x.pen?.[k]!=null)?['Pendiente: '+P.filter(([k])=>x.pen[k]!=null).map(([k])=>`${k} ${grados(x.pen[k])}`).join(' · ')]:[]),x.coord?x.coord.join(', '):'Sin coordenadas']){const l=document.createElement('span');l.textContent=t;e.append(l)}
     e.setAttribute('aria-label','Editar '+x.nombre);e.onclick=()=>edita(x);
     q.textContent='Quitar';q.setAttribute('aria-label','Quitar '+x.nombre);q.onclick=()=>quita(x);
     li.append(e,q);return li;
@@ -423,7 +498,7 @@ function edita(x){
   if(editando===x.id)return scrollTo(0,0);
   if(hayDatos()){$('msg').scrollIntoView({block:'center'});return dice('msg','Guarda o vacía primero la ficha que tienes a medias.',true)}
   if(gpsId!=null)finGps();
-  med={...x.med};nombre=x.nombre;coord=x.coord?x.coord.join(', '):'';prec=x.prec;editando=x.id;previo=null;
+  med={...x.med};pen={...x.pen};nombre=x.nombre;coord=x.coord?x.coord.join(', '):'';prec=x.prec;editando=x.id;previo=null;
   guardar();campos();todo();dice('msg','Editando '+x.nombre);$('nombre').scrollIntoView({block:'center'});
 }
 function quita(x){
@@ -434,10 +509,11 @@ function quita(x){
 // CSV para Excel en español: punto y coma y coma decimal
 function csv(){
   const sep=';',n=v=>v==null?'':String(v).replace('.',','),t=v=>`"${String(v).replace(/"/g,'""')}"`;
+  const K=['N','S','E','O'],L=['norte','sur','este','oeste'];
   const F=sitios.slice().reverse();
   if(hayDatos()){const x=ficha(),i=F.findIndex(y=>y.id===x.id);if(i<0)F.push(x);else F[i]=x}
-  const filas=F.map(x=>[t(x.nombre),n(x.coord?.[0]),n(x.coord?.[1]),n(x.prec),...['N','S','E','O'].map(k=>n(x.med[k])),t(x.fecha)].join(sep));
-  return {n:F.length,txt:'\ufeff'+[['codigo','latitud','longitud','precision_m','norte_m','sur_m','este_m','oeste_m','fecha'].join(sep),...filas].join('\r\n')+'\r\n'};
+  const filas=F.map(x=>[t(x.nombre),n(x.coord?.[0]),n(x.coord?.[1]),n(x.prec),...K.map(k=>n(x.med[k])),t(x.fecha),...K.map(k=>n(x.pen?.[k])),...K.map(k=>x.pen?.[k]==null?'':n(horiz(x.med[k],x.pen[k]))),...K.map(k=>x.pen?.[k]==null?'':n(desn(x.med[k],x.pen[k])))].join(sep));
+  return {n:F.length,txt:'\ufeff'+[['codigo','latitud','longitud','precision_m','norte_m','sur_m','este_m','oeste_m','fecha',...L.map(l=>`pendiente_${l}_grados`),...L.map(l=>`horizontal_${l}_m`),...L.map(l=>`desnivel_${l}_m`)].join(sep),...filas].join('\r\n')+'\r\n'};
 }
 let bajar=null;
 window.claude?.use?.('downloads').then(d=>{bajar=d}).catch(()=>{});
@@ -462,7 +538,7 @@ $('copiar').onclick=async()=>{
   const c=lee2(coord),cab=[];
   if(nombre.trim())cab.push('Sitio: '+nombre.trim());
   if(c)cab.push(`Coordenadas: ${c[0]}, ${c[1]}`+(prec!=null?` (±${prec} m)`:''));
-  const t=cab.concat(P.filter(p=>med[p[0]]!=null).map(p=>`${p[1][0].toUpperCase()+p[1].slice(1)}: ${num(med[p[0]])} m`)).join('\n');
+  const t=cab.concat(P.filter(p=>med[p[0]]!=null).map(p=>`${p[1][0].toUpperCase()+p[1].slice(1)}: ${num(med[p[0]])} m`+(pen[p[0]]!=null?` (pendiente ${grados(pen[p[0]])}, horizontal ${num(horiz(med[p[0]],pen[p[0]]))} m, desnivel ${signo(desn(med[p[0]],pen[p[0]]),2)} m)`:''))).join('\n');
   let r='Copiado';try{await navigator.clipboard.writeText(t)}catch{r='No se pudo copiar'}
   $('copiar').textContent=r;setTimeout(()=>{$('copiar').textContent='Copiar datos'},1600);
 };
