@@ -136,7 +136,7 @@ dialog label{display:block;margin-top:10px}
   <section id="sitios">
     <h2 id="cuenta">Sitios guardados</h2>
     <ul id="ls"></ul>
-    <div class="fila"><button id="csv">Exportar CSV para Excel</button></div>
+    <div class="fila"><button id="csv">Exportar CSV para Excel</button><button id="comp" hidden>Compartir CSV</button></div>
     <p id="msgX" class="msg" role="status" style="margin-top:8px"></p>
   </section>
   <button id="instalar" style="width:100%;margin-top:24px" hidden>Instalar en el móvil</button>
@@ -188,6 +188,7 @@ dialog label{display:block;margin-top:10px}
   <ul>
     <li>Toca un sitio guardado para corregirlo. <b>Quitar</b> lo borra y se puede deshacer.</li>
     <li><b>Exportar CSV para Excel</b> guarda en el móvil un archivo con todos los sitios. Exporta al acabar cada jornada.</li>
+    <li><b>Compartir CSV</b> abre el menú del móvil para enviarlo a OneDrive, al correo o a otra app que tengas instalada. Hazlo cuando tengas cobertura.</li>
   </ul>
   <h3>Ten en cuenta</h3>
   <ul>
@@ -269,7 +270,7 @@ function lista(){
   $('repe').hidden=!rep;$('repe').textContent=rep?`Ya existe un sitio llamado ${nombre.trim()}. Pon otro nombre.`:'';
   $('nombre').classList.toggle('mal',rep);
   $('guardar').disabled=!hay||rep;$('guardar').textContent=editando!=null?'Guardar cambios':'Guardar sitio';
-  $('csv').disabled=!hay&&!sitios.length;
+  $('csv').disabled=$('comp').disabled=!hay&&!sitios.length;
 }
 function pinta(){
   pend=false;
@@ -529,10 +530,25 @@ function csv(){
 }
 let bajar=null;
 window.claude?.use?.('downloads').then(d=>{bajar=d}).catch(()=>{});
+// revisa la ficha abierta y prepara el archivo; null si hay algo que corregir
+function archivoCsv(){
+  if(coord.trim()&&!lee2(coord)){sitio();dice('msgX','Corrige las coordenadas de la ficha abierta antes de exportar.',true);return null}
+  if(nombre.trim()&&usado(nombre)){dice('msgX','La ficha abierta repite un código. Cámbialo antes de exportar.',true);return null}
+  return {...csv(),archivo:`sitios_${ahora().slice(0,10)}.csv`};
+}
+const cuantos=n=>`${n} ${n==1?'sitio':'sitios'}`;
+// compartir con la app que elija cada uno: OneDrive, correo, WhatsApp…
+const fichero=c=>new File([c.txt],c.archivo,{type:'text/csv'});
+try{$('comp').hidden=!navigator.canShare?.({files:[fichero({txt:'a',archivo:'a.csv'})]})}catch{}
+$('comp').onclick=async()=>{
+  const c=archivoCsv();if(!c)return;
+  dice('msgX','');
+  try{await navigator.share({files:[fichero(c)],title:c.archivo});dice('msgX',`Compartido: ${cuantos(c.n)} en ${c.archivo}`)}
+  catch(e){if(e.name!='AbortError')dice('msgX','No se ha podido compartir. Usa Exportar CSV y compártelo desde los archivos del móvil.',true)}
+};
 async function exporta(){
-  if(coord.trim()&&!lee2(coord)){sitio();return dice('msgX','Corrige las coordenadas de la ficha abierta antes de exportar.',true)}
-  if(usado(nombre.trim())&&nombre.trim())return dice('msgX','La ficha abierta repite un código. Cámbialo antes de exportar.',true);
-  const c=csv(),archivo=`sitios_${ahora().slice(0,10)}.csv`,bien=`Exportado: ${c.n} ${c.n==1?'sitio':'sitios'} en ${archivo}`;
+  const c=archivoCsv();if(!c)return;
+  const archivo=c.archivo,bien=`Exportado: ${cuantos(c.n)} en ${archivo}`;
   try{
     if(bajar)await bajar.save({filename:archivo,data:c.txt});
     else if(self===top){
