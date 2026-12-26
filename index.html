@@ -154,6 +154,12 @@ dialog label{display:block;margin-top:10px}
   <div class="sup"><h2 id="miraT"></h2><p id="miraN"></p></div>
   <div class="inf"><p id="ang">–</p><div class="fila"><button id="cierraP">Cancelar</button><button id="fijaP" disabled>Fijar pendiente</button></div></div>
 </dialog>
+<dialog id="hola" aria-labelledby="holaT">
+  <h2 id="holaT" tabindex="-1" style="outline:0">Te damos la bienvenida a Telúrica</h2>
+  <p style="margin:10px 0 18px">Antes de empezar, te recomendamos leer la guía. Se tarda un par de minutos y sabrás bien qué hace la app y qué límites tiene.</p>
+  <div class="fila"><button id="holaNo">Ahora no</button><button id="holaSi" style="background:var(--y);color:#15181a">Leer la guía</button></div>
+  <p class="nota">La tienes siempre en el botón Guía, arriba a la izquierda.</p>
+</dialog>
 <dialog id="ayuda" aria-labelledby="ayudaT">
   <h2 id="ayudaT" tabindex="-1">Guía de uso</h2>
   <p style="margin-top:10px">Telúrica es una herramienta para guardar las distancias y coordenadas del replanteo de electrodos en mediciones magnetotelúricas (MT).</p>
@@ -405,6 +411,10 @@ function abre(k,v){
 }
 $('anotar').onclick=()=>act&&abre(act);
 $('lista').onclick=e=>{const b=e.target.closest('[data-k]');if(b)abre(b.dataset.k)};
+// bienvenida, solo la primera vez
+$('hola').addEventListener('close',()=>{try{localStorage.setItem('telurica-hola','1')}catch{}});
+$('holaNo').onclick=()=>$('hola').close();
+$('holaSi').onclick=()=>{$('hola').close();$('verGuia').click()};
 $('verGuia').onclick=()=>{$('ayuda').showModal();$('ayudaT').focus();$('ayuda').scrollTop=0};
 $('cerrarGuia').onclick=()=>$('ayuda').close();
 $('cancelar').onclick=()=>$('caja').close();
@@ -555,6 +565,8 @@ if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').then((
   .then(()=>{$('red').textContent='Lista para usar sin cobertura. Los sitios se guardan solo en este móvil.'})
   .catch(()=>{$('red').textContent='No se ha podido preparar el uso sin cobertura. Recarga con conexión.'});
 else $('red').textContent='Este navegador no permite usarla sin cobertura.';
+let visto=null;try{visto=localStorage.getItem('telurica-hola')}catch{}
+if(!visto){$('hola').showModal();$('holaT').focus()}
 const hot=window.claude?.hot;
 hot?.snapshot?.(()=>({k:abierta,v:$('dist').value}));
 hot?.ready?.(d=>{if(d?.k)abre(d.k,d.v)});
