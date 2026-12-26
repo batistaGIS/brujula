@@ -2,8 +2,8 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<title>Brújula de cuatro medidas</title>
-<meta name="claude:search" content="Brújula para el móvil que gira con el sensor y sirve para anotar una distancia al norte, al sur, al este y al oeste. Basta con apuntar más o menos hacia cada lado, con un margen ajustable. Cada sitio lleva un nombre o código corto y sus coordenadas en grados decimales, y la lista de sitios se exporta en CSV para Excel. Esfera blanca grande sobre fondo amarillo y cuatro casillas de medidas debajo. Compass, distance log, field measuring tool.">
+<title>Telúrica</title>
+<meta name="claude:search" content="Telúrica, app de apoyo al replanteo de electrodos en magnetotelúrica (MT). Brújula para el móvil que gira con el sensor y sirve para anotar una distancia al norte, al sur, al este y al oeste. Basta con apuntar más o menos hacia cada lado, con un margen ajustable. Cada sitio lleva un nombre o código corto y sus coordenadas en grados decimales, y la lista de sitios se exporta en CSV para Excel. Esfera blanca grande sobre fondo amarillo y cuatro casillas de medidas debajo. Compass, distance log, field measuring tool.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#ffd21f">
@@ -31,7 +31,7 @@ button:disabled{opacity:.45;cursor:default}
 <body>
 <style>
 .top{background:var(--y);color:var(--k);padding-block:14px 20px;text-align:center}
-.barra{display:flex;align-items:center;gap:8px;margin-top:-4px}.barra h1{flex:1}.barra button{flex:none;background:#fff;color:var(--k);padding:4px 14px}
+.barra{display:flex;align-items:center;gap:8px;margin-top:-4px}.top .barra h1{flex:1;font-size:24px;line-height:1.1;font-weight:800;padding-right:70px}.barra small{display:block;font-size:14px;line-height:1.3;font-weight:500}.barra button{flex:none;background:#fff;color:var(--k);padding:4px 14px}
 .top h1{font-size:17px;font-weight:700}
 #rumbo{font-size:40px;line-height:1.1;font-weight:800;margin-top:4px;font-variant-numeric:tabular-nums}
 #guia{min-height:24px}
@@ -44,7 +44,7 @@ button:disabled{opacity:.45;cursor:default}
 #aviso{margin-top:10px;font-size:15px}
 </style>
 <header class="top"><div class="in">
-  <div class="barra"><button id="verGuia" aria-haspopup="dialog">Guía</button><h1>Brújula de cuatro medidas</h1></div>
+  <div class="barra"><button id="verGuia" aria-haspopup="dialog">Guía</button><h1>Telúrica<small>Replanteo de electrodos MT</small></h1></div>
   <p id="rumbo">Sin activar</p>
   <p id="guia">Activa la brújula para orientarte</p>
   <svg id="dial" viewBox="-160 -168 320 328" role="img" aria-label="Esfera de la brújula">
@@ -156,7 +156,7 @@ dialog label{display:block;margin-top:10px}
 </dialog>
 <dialog id="ayuda" aria-labelledby="ayudaT">
   <h2 id="ayudaT" tabindex="-1">Guía de uso</h2>
-  <p style="margin-top:10px">Herramienta para guardar las distancias y coordenadas del replanteo de electrodos en mediciones magnetotelúricas (MT).</p>
+  <p style="margin-top:10px">Telúrica es una herramienta para guardar las distancias y coordenadas del replanteo de electrodos en mediciones magnetotelúricas (MT).</p>
   <p style="padding:12px 14px;border-radius:12px;background:var(--y);color:#15181a"><b>Es solo una herramienta de apoyo a la toma de datos en campo.</b> La precisión del GPS, la brújula y el inclinómetro del móvil es limitada, y no sustituye a los instrumentos de medida.</p>
   <h3>Para qué sirve</h3>
   <p>En cada sitio se colocan electrodos al norte, sur, este y oeste de un punto central. La app te orienta y guarda el código del sitio, las coordenadas del centro y la distancia a cada electrodo.</p>
@@ -213,6 +213,7 @@ const num=v=>v.toLocaleString('es-ES',{maximumFractionDigits:2});
 const horiz=(d,p)=>+(d*Math.cos(p*RAD)).toFixed(2),desn=(d,p)=>+(d*Math.sin(p*RAD)).toFixed(2);
 const signo=(v,n)=>(v>0?'+':v<0?'−':'')+Math.abs(v).toLocaleString('es-ES',{minimumFractionDigits:n,maximumFractionDigits:n});
 const grados=p=>signo(p,1)+'°';
+// 'brujula4' es el nombre antiguo de la app: no cambiarlo o se perderían los sitios guardados
 let med={}, pen={}, margen=35, previo=null, nombre='', coord='', prec=null, sitios=[], editando=null, quitado=null;
 try{const s=JSON.parse(localStorage.getItem(KEY));if(s){med=s.med||{};pen=s.pen||{};margen=s.margen||35;nombre=s.nombre||'';coord=s.coord||'';prec=s.prec??null;sitios=s.sitios||[];editando=s.editando??null}}catch{}
 const guardar=()=>{try{localStorage.setItem(KEY,JSON.stringify({med,pen,margen,nombre,coord,prec,sitios,editando}));return true}catch{return false}};
